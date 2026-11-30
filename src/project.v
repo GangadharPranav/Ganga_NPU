@@ -1,27 +1,45 @@
-/*
- * Copyright (c) 2024 Your Name
- * SPDX-License-Identifier: Apache-2.0
- */
-
 `default_nettype none
-
-module tt_um_example (
-    input  wire [7:0] ui_in,    // Dedicated inputs
-    output wire [7:0] uo_out,   // Dedicated outputs
-    input  wire [7:0] uio_in,   // IOs: Input path
-    output wire [7:0] uio_out,  // IOs: Output path
-    output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
-    input  wire       ena,      // always 1 when the design is powered, so you can ignore it
-    input  wire       clk,      // clock
-    input  wire       rst_n     // reset_n - low to reset
+module tt_um_gangas_npu (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
 );
+    wire signed [3:0] activation = ui_in[7:4];
+    wire signed [3:0] weight     = ui_in[3:0];
+    wire mac_en  = uio_in[0];
+    wire clear   = uio_in[1];
+    wire relu_en = uio_in[2];
+    wire out_sel = uio_in[3];
+    wire signed [7:0]  product = activation * weight;
+    wire signed [15:0] product_ext = {{8{product[7]}}, product};
+    reg signed [15:0] accumulator;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            accumulator <= 16'sd0;
+        end else if (ena) begin
+            if (clear) begin
+                accumulator <= 16'sd0;
+            end else if (mac_en) begin
+                // Intentional 16-bit two's-complement wraparound.
+                accumulator <= accumulator + product_ext;
+            end
+        end
+    end
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+    wire signed [15:0] activated_value =
+        (relu_en && accumulator[15]) ? 16'sd0 : accumulator;
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+    assign uo_out  = out_sel ? activated_value[15:8]
+                             : activated_value[7:0];
 
+    assign uio_out = 8'b0;
+    assign uio_oe  = 8'b0;
+wire _unused = &{uio_in[7:4], 1'b0};
 endmodule
+
+`default_nettype wire

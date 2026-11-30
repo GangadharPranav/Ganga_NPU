@@ -8,13 +8,20 @@ You can also include images in this folder and reference them in the markdown. E
 -->
 
 ## How it works
-
-Explain how your project works
-
+It uses two signed 4-bit operands which are supplied through eight input pins.
+The multiplier produces an 8-bit result.
+The product is sign-extended to 16 bits before accumulation.
+Each enabled clock cycle adds the product to the previous accumulated value.
+Optional ReLU converts negative output values to zero.
+An output selector allows the result to be read in two 8-bit sections.
 ## How to test
-
-Explain how to use your project
-
+Pull rst_n low to reset the accumulator.
+Release reset and enable the circuit.
+Provide activation and weight values.
+Enable MAC_EN and supply a clock pulse.
+Disable MAC_EN before reading the result.
+Use OUT_SEL to read both bytes.
+Test RELU_EN with a negative accumulated value.
+Use CLEAR to start a new calculation.
 ## External hardware
-
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+Nope none as fo till now 
